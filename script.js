@@ -1,3 +1,5 @@
+import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
+
 (() => {
   const year = document.getElementById("year");
   if (year) year.textContent = new Date().getFullYear();
@@ -34,78 +36,207 @@
 
   const canvas = document.getElementById("core-canvas");
   if (!canvas) return;
-  const context = canvas.getContext("2d");
-  if (!context) return;
-  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let width = 0, height = 0, particles = [], frame = 0;
-  const particleCount = window.innerWidth < 640 ? 520 : 900;
 
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let renderer;
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      alpha: true,
+      antialias: window.innerWidth > 640,
+      powerPreference: "low-power"
+    });
+  } catch (error) {
+    canvas.setAttribute("aria-label", "3D rendering is not available in this browser.");
+    return;
+  }
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(38, 1, 0.1, 100);
+  camera.position.set(0, 0, 8.2);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setClearColor(0x000000, 0);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.35;
+
+  const core = new THREE.Group();
+  scene.add(core);
+
+  const ambient = new THREE.AmbientLight(0x9b7842, 1.4);
+  scene.add(ambient);
+  const keyLight = new THREE.PointLight(0xffd58a, 28, 18);
+  keyLight.position.set(3.5, 2.5, 5);
+  scene.add(keyLight);
+  const rimLight = new THREE.PointLight(0x9a682b, 22, 16);
+  rimLight.position.set(-4, -2, -3);
+  scene.add(rimLight);
+
+  const gold = new THREE.Color(0xe7bd70);
+  const paleGold = new THREE.Color(0xffe3a4);
+  const count = window.innerWidth < 640 ? 1500 : 2600;
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const sizes = new Float32Array(count);
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < count; i++) {
+    const y = 1 - (i / (count - 1)) * 2;
+    const radius = Math.sqrt(1 - y * y);
+    const theta = goldenAngle * i;
+    const jitter = 0.96 + Math.random() * 0.08;
+    positions[i * 3] = Math.cos(theta) * radius * 1.62 * jitter;
+    positions[i * 3 + 1] = y * 1.62 * jitter;
+    positions[i * 3 + 2] = Math.sin(theta) * radius * 1.62 * jitter;
+    const tint = Math.random() * 0.48;
+    const color = gold.clone().lerp(paleGold, tint);
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
+    sizes[i] = 0.55 + Math.random() * 1.15;
+  }
+
+  const particleGeometry = new THREE.BufferGeometry();
+  particleGeometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  particleGeometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  particleGeometry.setAttribute("size", new THREE.BufferAttribute(sizes, 1));
+  const particleMaterial = new THREE.PointsMaterial({
+    size: 0.027,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    sizeAttenuation: true
+  });
+  const particleCloud = new THREE.Points(particleGeometry, particleMaterial);
+  core.add(particleCloud);
+
+  const nucleus = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(0.48, 2),
+    new THREE.MeshPhysicalMaterial({
+      color: 0x9b6d2d,
+      metalness: 0.88,
+      roughness: 0.22,
+      emissive: 0x5c3510,
+      emissiveIntensity: 0.65,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.78
+    })
+  );
+  core.add(nucleus);
+
+  const innerCore = new THREE.Mesh(
+    new THREE.SphereGeometry(0.2, 24, 24),
+    new THREE.MeshBasicMaterial({ color: 0xffd78b, transparent: true, opacity: 0.78 })
+  );
+  core.add(innerCore);
+
+  const ringMaterial = new THREE.MeshBasicMaterial({
+    color: 0xc99b4f,
+    transparent: true,
+    opacity: 0.38,
+    side: THREE.DoubleSide
+  });
+  const ringOne = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.006, 8, 180), ringMaterial);
+  ringOne.rotation.set(1.08, 0.24, 0.3);
+  core.add(ringOne);
+  const ringTwo = new THREE.Mesh(
+    new THREE.TorusGeometry(2.28, 0.004, 8, 180),
+    ringMaterial.clone()
+  );
+  ringTwo.material.opacity = 0.22;
+  ringTwo.rotation.set(0.42, 1.12, -0.35);
+  core.add(ringTwo);
+  const ringThree = new THREE.Mesh(
+    new THREE.TorusGeometry(1.84, 0.003, 8, 180),
+    ringMaterial.clone()
+  );
+  ringThree.material.opacity = 0.18;
+  ringThree.rotation.set(1.5, -0.4, 0.9);
+  core.add(ringThree);
+
+  const starGeometry = new THREE.BufferGeometry();
+  const starPositions = [];
+  for (let i = 0; i < 180; i++) {
+    starPositions.push((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 7, -2 - Math.random() * 5);
+  }
+  starGeometry.setAttribute("position", new THREE.Float32BufferAttribute(starPositions, 3));
+  const stars = new THREE.Points(
+    starGeometry,
+    new THREE.PointsMaterial({ color: 0xb88b45, size: 0.012, transparent: true, opacity: 0.5 })
+  );
+  scene.add(stars);
+
+  let targetX = 0, targetY = 0, pointerDown = false, lastX = 0, lastY = 0;
+  let userRotationX = 0, userRotationY = 0;
+  canvas.addEventListener("pointerdown", (event) => {
+    pointerDown = true;
+    lastX = event.clientX;
+    lastY = event.clientY;
+    canvas.setPointerCapture?.(event.pointerId);
+  });
+  canvas.addEventListener("pointermove", (event) => {
+    if (!pointerDown) return;
+    const dx = event.clientX - lastX;
+    const dy = event.clientY - lastY;
+    userRotationY += dx * 0.006;
+    userRotationX += dy * 0.004;
+    lastX = event.clientX;
+    lastY = event.clientY;
+  });
+  const stopDrag = () => { pointerDown = false; };
+  canvas.addEventListener("pointerup", stopDrag);
+  canvas.addEventListener("pointercancel", stopDrag);
+  canvas.addEventListener("pointerleave", stopDrag);
+
+  let width = 1, height = 1;
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    width = rect.width;
-    height = rect.height;
-    canvas.width = Math.floor(width * dpr);
-    canvas.height = Math.floor(height * dpr);
-    context.setTransform(dpr, 0, 0, dpr, 0, 0);
-    particles = [];
-    const goldenAngle = Math.PI * (3 - Math.sqrt(5));
-    for (let i = 0; i < particleCount; i++) {
-      const y = 1 - (i / (particleCount - 1)) * 2;
-      const radius = Math.sqrt(1 - y * y);
-      const theta = goldenAngle * i;
-      particles.push({
-        x: Math.cos(theta) * radius,
-        y,
-        z: Math.sin(theta) * radius,
-        size: .45 + Math.random() * 1.05,
-        alpha: .25 + Math.random() * .65
-      });
-    }
+    width = Math.max(1, rect.width);
+    height = Math.max(1, rect.height);
+    renderer.setSize(width, height, false);
+    camera.aspect = width / height;
+    camera.position.z = width < 500 ? 9.1 : 8.2;
+    camera.updateProjectionMatrix();
   }
-
-  function draw() {
-    frame += reducedMotion ? 0 : 0.003;
-    context.clearRect(0, 0, width, height);
-    const radius = Math.min(width, height) * .34;
-    const centerX = width * .5;
-    const centerY = height * .48;
-    const rotation = frame;
-    const cos = Math.cos(rotation), sin = Math.sin(rotation);
-    const projected = [];
-
-    particles.forEach((particle) => {
-      const x = particle.x * cos - particle.z * sin;
-      const z = particle.x * sin + particle.z * cos;
-      const perspective = 2.8 / (2.8 + z * .45);
-      projected.push({
-        x: centerX + x * radius * perspective,
-        y: centerY + particle.y * radius * perspective,
-        z,
-        size: particle.size * perspective,
-        alpha: particle.alpha * (.45 + (z + 1) * .27)
-      });
-    });
-
-    projected.sort((a, b) => a.z - b.z);
-    projected.forEach((p) => {
-      context.beginPath();
-      context.fillStyle = "rgba(224, 183, 105, " + Math.min(p.alpha, .9) + ")";
-      context.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-      context.fill();
-    });
-
-    const glow = context.createRadialGradient(centerX, centerY, radius * .05, centerX, centerY, radius * 1.25);
-    glow.addColorStop(0, "rgba(195, 143, 58, .08)");
-    glow.addColorStop(1, "rgba(195, 143, 58, 0)");
-    context.fillStyle = glow;
-    context.fillRect(0, 0, width, height);
-
-    if (!reducedMotion) requestAnimationFrame(draw);
-  }
-
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(canvas);
   resize();
-  draw();
-  window.addEventListener("resize", resize, { passive: true });
-  if (!reducedMotion) window.addEventListener("orientationchange", () => setTimeout(resize, 150), { passive: true });
+
+  const clock = new THREE.Clock();
+  let animationFrame = 0;
+  function animate() {
+    animationFrame = requestAnimationFrame(animate);
+    const elapsed = clock.getElapsedTime();
+    const drift = reducedMotion ? 0 : elapsed * 0.11;
+    if (!pointerDown && !reducedMotion) {
+      targetY += (userRotationY - targetY) * 0.035;
+      targetX += (userRotationX - targetX) * 0.035;
+    } else {
+      targetY = userRotationY;
+      targetX = userRotationX;
+    }
+    core.rotation.y = drift + targetY;
+    core.rotation.x = Math.sin(drift * 0.7) * 0.12 + targetX;
+    particleCloud.rotation.y = -drift * 0.24;
+    nucleus.rotation.x = elapsed * 0.12;
+    nucleus.rotation.y = -elapsed * 0.17;
+    ringOne.rotation.z += reducedMotion ? 0 : 0.0007;
+    ringTwo.rotation.x += reducedMotion ? 0 : 0.00045;
+    ringThree.rotation.y -= reducedMotion ? 0 : 0.00035;
+    const pulse = reducedMotion ? 1 : 1 + Math.sin(elapsed * 1.4) * 0.035;
+    innerCore.scale.setScalar(pulse);
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      cancelAnimationFrame(animationFrame);
+    } else {
+      clock.start();
+      animate();
+    }
+  });
 })();
