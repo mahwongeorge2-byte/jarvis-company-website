@@ -1,6 +1,27 @@
 import * as THREE from "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js";
 
 (() => {
+
+  const themeButton = document.getElementById("theme-toggle");
+  const savedTheme = localStorage.getItem("jarvis-theme");
+  const initialTheme = savedTheme === "light" ? "light" : "dark";
+  document.body.dataset.theme = initialTheme;
+  const updateThemeButton = () => {
+    const dark = document.body.dataset.theme === "dark";
+    if (themeButton) {
+      themeButton.querySelector(".theme-icon").textContent = dark ? "☼" : "◐";
+      themeButton.querySelector(".theme-label").textContent = dark ? "LIGHT MODE" : "DARK MODE";
+      themeButton.setAttribute("aria-label", dark ? "Switch to light theme" : "Switch to dark theme");
+    }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#080808" : "#eaf4ff");
+  };
+  updateThemeButton();
+  themeButton?.addEventListener("click", () => {
+    document.body.dataset.theme = document.body.dataset.theme === "dark" ? "light" : "dark";
+    localStorage.setItem("jarvis-theme", document.body.dataset.theme);
+    updateThemeButton();
+  });
+
   const year = document.getElementById("year");
   if (year) year.textContent = new Date().getFullYear();
 
