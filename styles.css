@@ -230,3 +230,6 @@ body[data-theme="dark"] .project-info { background:#111; }
  .project-page .project-lead { font-size:14px; }
  .project-info-grid { grid-template-columns:1fr; }
 }
+
+.project-nav { display:flex!important; position:static!important; flex-direction:row!important; align-items:center!important; padding:0!important; border:0!important; background:transparent!important; gap:22px!important; }
+@media(max-width:640px){ .site-header .project-nav { display:flex!important; position:static!important; flex-direction:row!important; width:auto!important; padding:0!important; gap:10px!important; border:0!important; background:transparent!important; font-size:7px!important; } .project-nav a:first-child { display:none; } .project-nav .nav-contact { padding:8px!important; } }
